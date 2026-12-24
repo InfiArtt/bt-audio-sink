@@ -5,13 +5,14 @@ The phone only needs a browser: open the address shown and press Listen.
 """
 
 import asyncio
+import ctypes
 import locale
 import socket
 import threading
+import time
 import warnings
 
 import numpy as np
-import soundcard as sc
 import wx
 from aiohttp import WSMsgType, web
 
@@ -62,15 +63,40 @@ STRINGS = {
 		"page_lost": "Koneksi terputus, menyambung ulang...",
 		"page_stopped": "Berhenti.",
 	},
+	"tr": {
+		"address": "&Telefonunuzda açacağınız adres:",
+		"start": "&Başlat",
+		"stop": "D&urdur",
+		"copy": "Adresi &kopyala",
+		"status": "&Durum:",
+		"stopped": "Durduruldu.",
+		"running": "Çalışıyor. Dinleyen sayısı: {count}.",
+		"port_busy": "Başlatılamadı: {port} numaralı bağlantı noktası zaten kullanımda.",
+		"capture_failed": "Bilgisayar sesi yakalanamadı: {error}",
+		"copied": "Adres kopyalandı.",
+		"page_title": "Bilgisayar Sesi",
+		"page_listen": "Dinle",
+		"page_stop": "Durdur",
+		"page_idle": "Bilgisayarın sesini duymak için Dinle düğmesine basın.",
+		"page_connecting": "Bağlanılıyor...",
+		"page_playing": "Bilgisayar sesi oynatılıyor.",
+		"page_lost": "Bağlantı koptu, yeniden bağlanılıyor...",
+		"page_stopped": "Durduruldu.",
+	},
 }
 
 
 def _pick_language():
-	try:
-		lang = (locale.getdefaultlocale()[0] or "").lower()
-	except ValueError:
-		lang = ""
-	return "id" if lang.startswith("id") or lang.startswith("in_") else "en"
+	buf = ctypes.create_unicode_buffer(85)
+	if ctypes.windll.kernel32.GetUserDefaultLocaleName(buf, len(buf)):
+		lang = buf.value.lower()
+	else:
+		lang = (locale.getlocale()[0] or "").lower()
+	if lang.startswith(("id", "in-", "in_", "indonesian")):
+		return "id"
+	if lang.startswith(("tr", "turkish")):
+		return "tr"
+	return "en"
 
 
 LANG = _pick_language()
@@ -168,6 +194,43 @@ btn.onclick = () => running ? stop() : start();
 </body>
 </html>
 """
+
+
+def copy_text_to_clipboard(text):
+	user32 = ctypes.windll.user32
+	kernel32 = ctypes.windll.kernel32
+	kernel32.GlobalAlloc.argtypes = [ctypes.c_uint, ctypes.c_size_t]
+	kernel32.GlobalAlloc.restype = ctypes.c_void_p
+	kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
+	kernel32.GlobalLock.restype = ctypes.c_void_p
+	kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+	kernel32.GlobalFree.argtypes = [ctypes.c_void_p]
+	user32.OpenClipboard.argtypes = [ctypes.c_void_p]
+	user32.SetClipboardData.argtypes = [ctypes.c_uint, ctypes.c_void_p]
+	user32.SetClipboardData.restype = ctypes.c_void_p
+
+	raw = (text + "\0").encode("utf-16-le")
+	for _ in range(10):
+		if user32.OpenClipboard(None):
+			try:
+				user32.EmptyClipboard()
+				hmem = kernel32.GlobalAlloc(0x0002, len(raw))
+				if not hmem:
+					return False
+				ptr = kernel32.GlobalLock(hmem)
+				if not ptr:
+					kernel32.GlobalFree(hmem)
+					return False
+				ctypes.memmove(ptr, raw, len(raw))
+				kernel32.GlobalUnlock(hmem)
+				if not user32.SetClipboardData(13, hmem):
+					kernel32.GlobalFree(hmem)
+					return False
+				return True
+			finally:
+				user32.CloseClipboard()
+		time.sleep(0.02)
+	return False
 
 
 def lan_address():
@@ -268,6 +331,8 @@ class StreamServer:
 			asyncio.ensure_future(ws.send_bytes(data))
 
 	def _capture(self):
+		import soundcard as sc
+
 		warnings.filterwarnings("ignore", category=sc.SoundcardRuntimeWarning)
 		try:
 			speaker = sc.default_speaker()
@@ -343,9 +408,7 @@ class MainFrame(wx.Frame):
 		self.set_status(error or T["running"].format(count=count))
 
 	def on_copy(self, event):
-		if wx.TheClipboard.Open():
-			wx.TheClipboard.SetData(wx.TextDataObject(self.url))
-			wx.TheClipboard.Close()
+		if copy_text_to_clipboard(self.url):
 			self.set_status(T["copied"])
 
 	def on_close(self, event):

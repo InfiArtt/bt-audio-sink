@@ -32,7 +32,7 @@ Exit button or the tray menu's Exit to quit and disconnect.
 
 The interface uses standard controls and works with screen readers
 (NVDA, Narrator, JAWS). It is in Indonesian when Windows uses Indonesian,
-otherwise English.
+Turkish when Windows uses Turkish, otherwise English.
 
 ## Equalizer
 
