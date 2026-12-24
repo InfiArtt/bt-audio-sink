@@ -99,15 +99,56 @@ STRINGS = {
 		"preset_custom": "Kustom",
 		"eq_band": "{freq} (dB):",
 	},
+	"tr": {
+		"devices": "&Eşleştirilmiş cihazlar:",
+		"connect": "&Bağlan",
+		"disconnect": "Bağlantıyı &kes",
+		"refresh": "&Yenile",
+		"auto": "Açılışta son cihaza &otomatik bağlan",
+		"status": "&Durum:",
+		"none": "Eşleştirilmiş A2DP cihazı bulunamadı. Telefonunuzu Ayarlar > Bluetooth ve cihazlar bölümünden eşleştirin.",
+		"idle": "Bağlı değil.",
+		"select": "Önce bir cihaz seçin.",
+		"connecting": "{name} cihazına bağlanılıyor...",
+		"connected": "{name} cihazına bağlandı. Telefonunuzdan ses oynatabilirsiniz.",
+		"closed": "{name} bağlantısı kesildi.",
+		"failed": "{name} cihazına bağlanılamadı: {reason}.",
+		"timeout": "telefon zamanında yanıt vermedi",
+		"denied": "sistem tarafından erişim reddedildi",
+		"unknown": "bilinmeyen hata",
+		"unreachable": "telefona ulaşılamıyor. Bluetooth'un açık ve telefonun yakında olduğundan emin olun",
+		"unsupported": "Bluetooth A2DP ses alıcısı için Windows 10 sürüm 2004 veya daha yenisi gerekir.",
+		"suffix_connected": " (bağlı)",
+		"exit_button": "&Çıkış",
+		"tray_show": "&Göster",
+		"tray_exit": "&Çıkış",
+		"hidden_hint": "Sistem tepsisinde çalışmaya devam ediyor. Kapatmak için Çıkış'ı seçin.",
+		"eq_button": "Eko&layzır...",
+		"eq_title": "Ekolayzır",
+		"eq_enable": "Ekolayzırı &etkinleştir",
+		"eq_preset": "&Hazır ayar:",
+		"eq_close": "&Kapat",
+		"preset_flat": "Düz",
+		"preset_clear": "Daha net",
+		"preset_bass": "Bas güçlendirme",
+		"preset_vocal": "Vokal",
+		"preset_custom": "Özel",
+		"eq_band": "{freq} (dB):",
+	},
 }
 
 
 def _pick_language():
-	try:
-		lang = (locale.getdefaultlocale()[0] or "").lower()
-	except ValueError:
-		lang = ""
-	return "id" if lang.startswith("id") or lang.startswith("in_") else "en"
+	buf = ctypes.create_unicode_buffer(85)
+	if ctypes.windll.kernel32.GetUserDefaultLocaleName(buf, len(buf)):
+		lang = buf.value.lower()
+	else:
+		lang = (locale.getlocale()[0] or "").lower()
+	if lang.startswith(("id", "in-", "in_", "indonesian")):
+		return "id"
+	if lang.startswith(("tr", "turkish")):
+		return "tr"
+	return "en"
 
 
 T = STRINGS[_pick_language()]
@@ -279,6 +320,7 @@ class MainFrame(wx.Frame):
 
 		buttons = wx.BoxSizer(wx.HORIZONTAL)
 		self.connect_btn = wx.Button(panel, label=T["connect"])
+		self.connect_btn.SetDefault()
 		self.disconnect_btn = wx.Button(panel, label=T["disconnect"])
 		self.refresh_btn = wx.Button(panel, label=T["refresh"])
 		self.eq_btn = wx.Button(panel, label=T["eq_button"])

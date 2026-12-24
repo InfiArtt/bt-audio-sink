@@ -29,7 +29,7 @@ def program(a, name):
 
 
 sink = analysis("bt_audio_sink.py", winrt_modules)
-streamer = analysis("pc_to_phone.py")
+streamer = analysis("pc_to_phone.py", ["soundcard", "_cffi_backend"])
 
 COLLECT(
 	program(sink, "BluetoothAudioSink"),
